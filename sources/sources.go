@@ -28,6 +28,7 @@ var Registry = map[string]Source{
 	"hackertarget": hackertarget,
 	"certspotter":  certspotter,
 	"anubis":       anubis,
+	"otx":          otx,
 }
 
 var hostRe = regexp.MustCompile(`^(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
@@ -133,6 +134,33 @@ func anubis(client *http.Client, domain string) (map[string]struct{}, error) {
 	out := map[string]struct{}{}
 	for _, n := range names {
 		if h, ok := normalise(n, domain); ok {
+			out[h] = struct{}{}
+		}
+	}
+	return out, nil
+}
+
+func otx(client *http.Client, domain string) (map[string]struct{}, error) {
+	body, err := get(client, "https://otx.alienvault.com/api/v1/indicators/domain/"+domain+"/passive_dns")
+	if err != nil {
+		return nil, err
+	}
+	return parseOTX(body, domain)
+}
+
+// parseOTX extracts hostnames from an AlienVault OTX passive_dns response.
+func parseOTX(body []byte, domain string) (map[string]struct{}, error) {
+	var payload struct {
+		PassiveDNS []struct {
+			Hostname string `json:"hostname"`
+		} `json:"passive_dns"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, err
+	}
+	out := map[string]struct{}{}
+	for _, r := range payload.PassiveDNS {
+		if h, ok := normalise(r.Hostname, domain); ok {
 			out[h] = struct{}{}
 		}
 	}

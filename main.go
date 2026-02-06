@@ -18,11 +18,12 @@ import (
 
 func main() {
 	var (
-		srcList  = flag.String("sources", "crtsh,hackertarget,certspotter,anubis", "comma-separated sources")
+		srcList   = flag.String("sources", "crtsh,hackertarget,certspotter,anubis,otx", "comma-separated sources")
 		doResolve = flag.Bool("resolve", false, "resolve names and keep only live ones")
-		workers  = flag.Int("workers", 32, "concurrent DNS resolvers")
-		timeout  = flag.Duration("timeout", 25*time.Second, "per-source HTTP timeout")
-		jsonOut  = flag.Bool("json", false, "JSON output")
+		workers   = flag.Int("workers", 32, "concurrent DNS resolvers")
+		timeout   = flag.Duration("timeout", 25*time.Second, "per-source HTTP timeout")
+		match     = flag.String("match", "", "keep only names containing this substring")
+		jsonOut   = flag.Bool("json", false, "JSON output")
 	)
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: subfind [options] <domain>")
@@ -48,6 +49,9 @@ func main() {
 
 	subs := make([]string, 0, len(merged))
 	for n := range merged {
+		if *match != "" && !strings.Contains(n, *match) {
+			continue
+		}
 		subs = append(subs, n)
 	}
 	sort.Strings(subs)
